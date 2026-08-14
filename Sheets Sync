@@ -1,0 +1,36 @@
+name: Sheets Sync
+
+on:
+  # Runs every 6 hours
+  schedule:
+    - cron: '0 */6 * * *'
+
+  # Allows you to click "Run workflow" manually in the GitHub Actions tab
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30   # GitHub Actions allows up to 6 hours — 30 min is generous for this job
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run sync
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          DEST_SPREADSHEET_ID:         ${{ secrets.DEST_SPREADSHEET_ID }}
+          ALERT_EMAIL_FROM:            ${{ secrets.ALERT_EMAIL_FROM }}
+          ALERT_EMAIL_PASSWORD:        ${{ secrets.ALERT_EMAIL_PASSWORD }}
+          ALERT_EMAIL_TO:              ${{ secrets.ALERT_EMAIL_TO }}
+        run: python sync.py
