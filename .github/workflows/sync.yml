@@ -1,9 +1,9 @@
 name: Sheets Sync
 
 on:
-  # Runs every 6 hours
+  # Runs every hour
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '0 * * * *'
 
   # Allows you to click "Run workflow" manually in the GitHub Actions tab
   workflow_dispatch:
