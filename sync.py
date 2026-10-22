@@ -31,7 +31,7 @@ SYNC_JOBS = [
     {
         'name':                  'IMPORT RAW',
         'source_spreadsheet_id': '1VfbKcNo8In9poUbsKKnZ-xjD3WZ3u0iXV6fKiR8OU6o',
-        'source_sheet':          'Merge Raw',       # ← verify exact tab name
+        'source_sheet':          'Merged Raw',       # ← verify exact tab name
         'destination_sheet':     'IMPORT RAW',
         'start_row':             2,                 # 1-indexed, inclusive (row 1 = header)
         'columns': [
