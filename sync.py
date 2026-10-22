@@ -24,18 +24,16 @@ log = logging.getLogger(__name__)
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-SOURCE_SPREADSHEET_ID  = '1a6gdPuWWeIqcdw5YnUQBHppHt_OkZ2yNw_Fi5iPhSvg'
-CHUNK_SIZE             = 5000   # rows per write batch to destination
+CHUNK_SIZE = 5000   # rows per write batch to destination
 
+# Each job now carries its own source spreadsheet ID.
 SYNC_JOBS = [
     {
-        'name':               'IMPORT RAW',
-        'source_sheet':       'Raw Data',
-        'destination_sheet':  'IMPORT RAW',
-        'start_row':          2,            # 1-indexed, inclusive (row 1 = header)
-        # Column letters/ranges to keep, in order.
-        # Gaps between ranges are read as one wide block and sliced in-memory —
-        # same approach as the Apps Script fix, so only ONE API call per batch.
+        'name':                  'IMPORT RAW',
+        'source_spreadsheet_id': '1VfbKcNo8In9poUbsKKnZ-xjD3WZ3u0iXV6fKiR8OU6o',
+        'source_sheet':          'Merge Raw',
+        'destination_sheet':     'IMPORT RAW',
+        'start_row':             2,            # 1-indexed, inclusive (row 1 = header)
         'columns': [
             'B:E', 'I:J', 'M:O', 'T:V',
             'AC', 'AF', 'AH', 'AL:AO',
@@ -43,11 +41,12 @@ SYNC_JOBS = [
         ]
     },
     {
-        'name':               'DETAILS',
-        'source_sheet':       'Operating Details',
-        'destination_sheet':  'DETAILS',
-        'start_row':          2,
-        'columns':            ['A:G']
+        'name':                  'DETAILS',
+        'source_spreadsheet_id': '1l7C4peJzC9tyv9ZP96mNPPbVibqDP53r3uL6tzA-xW8',
+        'source_sheet':          'Merged Operating Details',
+        'destination_sheet':     'DETAILS',
+        'start_row':             2,
+        'columns':               ['A:G']
     }
 ]
 
@@ -167,8 +166,6 @@ def sync_job(src_ss, dst_ss, job: dict):
     log.info(f'Header read in {time.time() - t0:.2f}s — {len(header_row)} columns')
 
     # ── Count total data rows in source ──
-    # get_all_values() is expensive on huge sheets — instead we fetch only
-    # column A to find the last populated row, which is much cheaper.
     t0 = time.time()
     col_a_values = src_sheet.col_values(1)
     total_rows_in_sheet = len(col_a_values)
@@ -220,7 +217,6 @@ def sync_job(src_ss, dst_ss, job: dict):
     log.info(f'Source read complete: {len(all_output_rows)} data rows assembled')
 
     # ── Write to destination in chunks ──
-    # Clear first, then write header, then write data in batches.
     log.info(f'Clearing destination sheet "{dest_name}"...')
     t0 = time.time()
     dst_sheet.clear()
@@ -261,16 +257,24 @@ def main():
 
     try:
         client = build_client()
-        src_ss = client.open_by_key(SOURCE_SPREADSHEET_ID)
-        # Destination is the spreadsheet identified by DEST_SPREADSHEET_ID secret
         dst_ss = client.open_by_key(os.environ['DEST_SPREADSHEET_ID'])
     except Exception as e:
-        log.error(f'Failed to open spreadsheets: {e}')
-        send_failure_email('Could not open spreadsheets', traceback.format_exc())
+        log.error(f'Failed to open destination spreadsheet: {e}')
+        send_failure_email('Could not open destination spreadsheet', traceback.format_exc())
         raise
+
+    # Cache source spreadsheets by ID so we don't re-open if two jobs
+    # happen to share the same source in the future.
+    src_cache = {}
 
     for job in SYNC_JOBS:
         try:
+            src_id = job['source_spreadsheet_id']
+            if src_id not in src_cache:
+                log.info(f'Opening source spreadsheet {src_id} …')
+                src_cache[src_id] = client.open_by_key(src_id)
+            src_ss = src_cache[src_id]
+
             sync_job(src_ss, dst_ss, job)
         except Exception as e:
             msg = f'Job "{job["name"]}" failed: {e}'
