@@ -37,7 +37,7 @@ SYNC_JOBS = [
         'columns': [
             'B:E', 'I:J', 'M:O', 'T:V',
             'AC', 'AF', 'AH', 'AL:AO',
-            'AR:AT', 'AW:AX', 'BX', 'CA', 'S', 'AY'
+            'AR:AT', 'AW:AX', 'BX', 'CA', 'S', 'AY', 'CY'
         ]
     },
     {
